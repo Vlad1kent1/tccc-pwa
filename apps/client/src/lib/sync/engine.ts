@@ -13,6 +13,8 @@ const MIN_RETRY_DELAY_MS = 1_000;
 let inFlight: Promise<void> | null = null;
 let rerun = false;
 let force = false;
+/** The network came back: the next pass starts without the backoff of the attempts before it. */
+let reconnected = false;
 let notBefore = 0;
 /** Failed attempts since the last complete sync; the backoff grows with it. */
 let failures = 0;
@@ -78,10 +80,18 @@ function failSync(error: unknown): void {
   patchSyncStatus({ state: "degraded", lastError });
 }
 
-async function syncOnce(db: TcccDB, manual: boolean): Promise<void> {
+async function syncOnce(db: TcccDB, manual: boolean, afterReconnect: boolean): Promise<void> {
   if (!manual && Date.now() < notBefore) return;
   // Retrying a refused token every 30 s only fills the server log; wait for a new one.
-  if (!manual && getSyncSnapshot().authProblem) return;
+  if (!manual && getSyncSnapshot().authProblem) {
+    // The pause outlives a dropped network; once that is back, do not keep showing "offline".
+    // An "offline" from a failed probe stays: nothing here has reached the server since.
+    if (afterReconnect && getSyncSnapshot().connectivity === "offline" && !browserOffline()) {
+      patchSyncStatus({ connectivity: "unknown", state: "degraded" });
+      await refreshCounts(db);
+    }
+    return;
+  }
 
   patchSyncStatus({ state: "syncing" });
   try {
@@ -155,8 +165,11 @@ export function syncNow(db: TcccDB, options?: { manual?: boolean }): Promise<voi
       rerun = false;
       const manualPass = force;
       force = false;
+      const reconnectPass = reconnected;
+      reconnected = false;
+      if (reconnectPass) clearBackoff();
       try {
-        await withSyncLock(() => syncOnce(db, manualPass));
+        await withSyncLock(() => syncOnce(db, manualPass, reconnectPass));
       } catch (error) {
         failSync(error);
       }
@@ -168,8 +181,19 @@ export function syncNow(db: TcccDB, options?: { manual?: boolean }): Promise<voi
   return inFlight;
 }
 
+/**
+ * Syncs after the network came back without waiting out a backoff: failures on the old link say
+ * nothing about this one. An attempt still in flight finishes first, then a fresh one follows.
+ * Unlike a manual sync, it does not retry a refused unit token.
+ */
+export function syncAfterReconnect(db: TcccDB): Promise<void> {
+  reconnected = true;
+  return syncNow(db);
+}
+
 /** Drops the backoff and any scheduled retry. */
 export function resetSyncBackoff(): void {
+  reconnected = false;
   clearBackoff();
 }
 

@@ -60,11 +60,11 @@ export function patchSyncStatus(patch: Partial<SyncSnapshot>): void {
   emit();
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeSyncStatus(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 export function useSyncStatus(): SyncSnapshot {
-  return useSyncExternalStore(subscribe, getSyncSnapshot, () => serverSnapshot);
+  return useSyncExternalStore(subscribeSyncStatus, getSyncSnapshot, () => serverSnapshot);
 }

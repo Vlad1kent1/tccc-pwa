@@ -51,6 +51,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-dvh flex-col bg-background font-sans text-foreground" suppressHydrationWarning>
         <SerwistProvider
           swUrl="/serwist/sw.js"
+          // Both default to true. A reload on every reconnect drops input that exists only on
+          // screen, and nothing reads the pages `cacheOnNavigation` stores (P1-002).
+          reloadOnOnline={false}
+          cacheOnNavigation={false}
           options={{ scope: "/", updateViaCache: "none" }}
         >
           <AppShell>
