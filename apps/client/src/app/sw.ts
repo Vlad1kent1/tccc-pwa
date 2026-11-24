@@ -39,9 +39,10 @@ const RSC_CACHE = "pages-rsc";
  * Removed when a new worker takes over. Before the API had its own NetworkOnly
  * rule, cross-origin pulls were stored in `cross-origin` and same-origin ones in
  * `apis`. Stored pages and RSC payloads point at the previous build's chunks,
- * which the new precache no longer holds.
+ * which the new precache no longer holds. `others` holds page shells whose URLs
+ * carry card ids, stored by `cacheOnNavigation` before it was turned off (P1-002).
  */
-const STALE_CACHES = ["apis", "cross-origin", PAGE_CACHE, RSC_CACHE, "pages-rsc-prefetch"];
+const STALE_CACHES = ["apis", "cross-origin", "others", PAGE_CACHE, RSC_CACHE, "pages-rsc-prefetch"];
 
 /** Only a route that is not precached waits on the network, and not past this. */
 const NAVIGATION_TIMEOUT_MS = 12_000;

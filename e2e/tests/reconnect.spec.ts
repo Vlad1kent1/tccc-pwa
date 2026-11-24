@@ -77,6 +77,23 @@ test("P1-002 a reconnect keeps the page, the focus and unsaved input, and still 
   }
 });
 
+test("P1-002 a new worker drops the page shells an older version stored", async ({ page }) => {
+  await boot(page);
+  // The cleanup deletes the whole cache, so nothing the app needs offline may live in it.
+  const before = await page.evaluate(async () => (await (await caches.open("others")).keys()).map((request) => request.url));
+  expect(before, "something the app needs offline is kept in `others`").toEqual([]);
+  // What `cacheOnNavigation` left on installed devices. Unregistering makes the reload install the worker again.
+  await page.evaluate(async () => {
+    await (await caches.open("others")).put("/casualties/new?id=old-card", new Response("<html></html>"));
+    for (const registration of await navigator.serviceWorker.getRegistrations()) await registration.unregister();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await expect
+    .poll(() => page.evaluate(async () => (await caches.match("/casualties/new?id=old-card", { cacheName: "others" })) != null))
+    .toBe(false);
+});
+
 test("P1-002 in-app navigation does not store page HTML in the runtime caches", async ({ page }) => {
   await boot(page);
   const id = await createCasualty(page, `E2E-P1002C-${Date.now().toString(36)}`);
