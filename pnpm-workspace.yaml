@@ -12,6 +12,11 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
   workerd: true
+# Patched transitive versions that prisma 7.10.x does not pull in yet (it pins @prisma/dev 0.24.17 and
+# effect 3.20.0). Drop each override once a Prisma release depends on the fixed version itself.
+overrides:
+  cross-spawn: ^7.1.1
+  effect: ^3.22.1
 # Prod-path advisories that upstream still pins exactly. All are build- or CLI-time only and never see
 # request input. Remove each entry once its parent ships a patched version (follow-up to P0-003).
 auditConfig:
